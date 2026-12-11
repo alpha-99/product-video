@@ -11,6 +11,7 @@ import { resolveUserId } from "../../../lib/auth";
 import { ok, fail } from "../../../lib/api-response";
 import { db } from "../../../lib/db";
 import { TEMPLATES } from "../../../shared/template.schema";
+import { DEMO_MODE } from "../../../lib/demo";
 
 export const runtime = "nodejs";
 
@@ -34,6 +35,9 @@ const TONE_VISUAL: Record<string, string> = {
 
 export async function GET(request: NextRequest) {
   try {
+    if (DEMO_MODE) {
+      return ok([]);
+    }
     resolveUserId(request.headers);
     const rows = await db.videoTemplate.findMany({
       where: { enabled: true },

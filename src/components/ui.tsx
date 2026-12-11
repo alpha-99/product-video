@@ -79,6 +79,31 @@ export function Badge({ status }: { status: VideoJobDto["status"] }) {
   return <span className={`badge ${meta.tone}`}>{meta.label}</span>;
 }
 
+/**
+ * 科普核验徽章（设计规范 §3.1）：图标 + 文字 + 颜色三重编码，绝不只靠颜色区分。
+ * state: ok=已核验 / check=需核验 / low=低置信·无来源（禁止发布）。
+ * 纳入 ui.tsx 统一管理，禁止科普各页重写。
+ */
+export function VerificationBadge({
+  state,
+  compact = false,
+}: {
+  state: "ok" | "check" | "low";
+  compact?: boolean;
+}) {
+  const meta = {
+    ok: { icon: "✓", label: "已核验" },
+    check: { icon: "!", label: "需核验" },
+    low: { icon: "⚠", label: compact ? "低置信" : "低置信 · 无来源" },
+  }[state];
+  return (
+    <span className={`vb ${state}`} aria-label={`核验状态：${meta.label}`}>
+      <span className="vi" aria-hidden="true">{meta.icon}</span>
+      {meta.label}
+    </span>
+  );
+}
+
 export function EmptyState({
   icon = "▦",
   text,

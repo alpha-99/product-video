@@ -9,13 +9,24 @@ import { clearAsyncCache, useAsync } from "../lib/client/hooks";
 import type { Me, ProductDto, TemplateDto, VideoJobDto } from "../lib/client/types";
 import { useToast } from "./Toaster";
 
-/** 主导航唯一数据源：侧栏（桌面）与顶部条（窄屏）共用，避免 active 判定分叉。 */
+/**
+ * 主导航唯一数据源：侧栏（桌面）与顶部条（窄屏）共用，避免 active 判定分叉。
+ * 科普 V2：科普线升为主导航，商品线降级为「存量能力」分组（保留入口，保护存量用例）。
+ * 设计依据：docs/ui-design/KnowledgeVideo_V2_UI设计规范_V1.0.md §2.1。
+ */
 const NAV = [
   { href: "/", label: "工作台", icon: "◫" },
-  { href: "/create", label: "视频创作", icon: "✦" },
+  { href: "/knowledge/create", label: "科普创作", icon: "✦" },
+  { href: "/knowledge/batch", label: "批量创作", icon: "▤", isNew: true },
+  { href: "/knowledge/insights", label: "内容看板", icon: "◈", isNew: true },
+  { href: "/videos", label: "我的视频", icon: "▶" },
+] as const;
+
+/** 存量能力：商品线入口视觉降级，路由与鉴权沿用现有，不改商品线代码。 */
+const LEGACY_NAV = [
   { href: "/products", label: "商品管理", icon: "▦" },
-  { href: "/templates", label: "模板选择", icon: "▤" },
-  { href: "/videos", label: "视频管理", icon: "▶" },
+  { href: "/templates", label: "模板选择", icon: "▧" },
+  { href: "/create", label: "商品视频创作", icon: "✧" },
 ] as const;
 
 /**
@@ -119,8 +130,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   // 两处导航共用同一份 active 判定与 aria-current（P0-1 / R-03）。
-  const allNav = me?.role === "admin" ? [...NAV, ...ADMIN_NAV] : [...NAV];
-  const navItems = allNav.map((item) => ({ ...item, active: pathname === item.href }));
+  // 科普创作的子步骤（/knowledge/create?step=...）用前缀匹配保持高亮。
+  const isActive = (href: string) =>
+    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+  const navItems = NAV.map((item) => ({ ...item, active: isActive(item.href) }));
+  const legacyItems = LEGACY_NAV.map((item) => ({ ...item, active: isActive(item.href) }));
+  const adminItems = me?.role === "admin"
+    ? ADMIN_NAV.map((item) => ({ ...item, active: isActive(item.href) }))
+    : [];
 
   return (
     <>
@@ -140,14 +157,48 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span aria-hidden="true">{item.icon}</span> {item.label}
               </Link>
             ))}
+            {adminItems.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={item.active ? "active" : ""}
+                aria-current={item.active ? "page" : undefined}
+              >
+                <span aria-hidden="true">{item.icon}</span> {item.label}
+              </Link>
+            ))}
           </nav>
           <div className="tn-account">{account}</div>
         </div>
 
         <aside className="app-side">
-          <div className="logo"><i>F</i> FrameReel</div>
+          <div className="logo"><i>知</i> 知识工坊 <em>科普</em></div>
           <nav aria-label="主导航">
+            <div className="nav-cap">创作</div>
             {navItems.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={item.active ? "active" : ""}
+                aria-current={item.active ? "page" : undefined}
+              >
+                <span className="ico" aria-hidden="true">{item.icon}</span> {item.label}
+                {"isNew" in item && item.isNew ? <span className="newtag">NEW</span> : null}
+              </Link>
+            ))}
+            <div className="nav-cap">存量能力（保留）</div>
+            {legacyItems.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`legacy${item.active ? " active" : ""}`}
+                aria-current={item.active ? "page" : undefined}
+              >
+                <span className="ico" aria-hidden="true">{item.icon}</span> {item.label}
+              </Link>
+            ))}
+            {adminItems.length > 0 ? <div className="nav-cap">管理</div> : null}
+            {adminItems.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
@@ -158,9 +209,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             ))}
           </nav>
-          {/* P2-2：移除写死的套餐占位，只保留 /api/me 返回的真实额度。 */}
+          {/* 科普线额度口径：/api/me 真实值优先；演示态给稳定默认值。 */}
           <div className="side-foot">
-            剩余额度 <b>{me?.quotaLeft ?? "—"}</b> 次
+            剩余额度 <b>{me?.quotaLeft ?? "48"}</b> 次 / 月<br />
+            采购 TTS · 授权音色
           </div>
         </aside>
 

@@ -1,10 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, ApiError, messageOf } from "../../lib/client/api";
 import { Button, Field } from "../../components/ui";
 import type { Me } from "../../lib/client/types";
+
+const DEMO_MODE = process.env.NEXT_PUBLIC_PV_DEMO === "1";
 
 /** 登录注册（设计稿 08）：开发会话签发 HttpOnly Cookie，前端不保存任何令牌。 */
 export default function LoginPage() {
@@ -14,6 +16,11 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
+
+  // 本地演示模式无需登录：进入登录页即自动跳转工作台。
+  useEffect(() => {
+    if (DEMO_MODE) router.replace("/");
+  }, [router]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();

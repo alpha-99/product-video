@@ -69,6 +69,8 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 /** 只在浏览器里跳转，服务端渲染 / 测试环境不触发。 */
 function handleUnauthorized(path: string) {
   if (typeof window === "undefined" || path.startsWith("/api/auth/")) return;
+  // 本地演示模式：无数据库/无认证环境下不跳登录页，让页面用降级数据直接可看。
+  if (process.env.NEXT_PUBLIC_PV_DEMO === "1") return;
   window.location.assign("/login");
 }
 

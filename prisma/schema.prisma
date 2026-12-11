@@ -245,3 +245,116 @@ model UserRoleChangeRequest {
   @@index([status, expiresAt], name: "idx_role_req_status_expiry")
   @@map("user_role_change_requests")
 }
+
+// ===========================================================================
+// 科普视频 V2（KnowledgeVideo）—— 与商品线以 content_kind 语义隔离，共享账号/额度底座
+// 以下模型与 db/migrations/006_knowledge.sql 一一对应，DDL 单一真源仍是迁移脚本。
+// ===========================================================================
+
+/// AI 两阶段生成的第一阶段产物：科普脚本 + 核验元数据。
+model KnowledgeScript {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  topic          String   @db.VarChar(120)
+  duration       Int      @db.SmallInt
+  audience       String   @db.VarChar(20)
+  style          String   @db.VarChar(20)
+  scriptJson     Json     @map("script_json")
+  verificationJson Json   @map("verification_json")
+  promptVersion  String   @default("kv-v1") @map("prompt_version")
+  model          String?  @db.VarChar(120)
+  source         String   @default("model") @db.VarChar(20)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  storyboards KnowledgeStoryboard[]
+  jobs         KnowledgeJob[]
+
+  @@index([userId, createdAt(sort: Desc)], name: "idx_kscripts_user")
+  @@map("knowledge_scripts")
+}
+
+/// 第二阶段产物：五场景分镜 JSON + 人工核验确认留痕。
+model KnowledgeStoryboard {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  scriptId         String    @map("script_id") @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  storyboardJson   Json      @map("storyboard_json")
+  schemaVersion    String    @default("kv-storyboard-v1") @map("schema_version")
+  confirmedByUser  Boolean   @default(false) @map("confirmed_by_user")
+  confirmedAt      DateTime? @map("confirmed_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  script KnowledgeScript @relation(fields: [scriptId], references: [id], onDelete: Cascade)
+  jobs   KnowledgeJob[]
+
+  @@index([userId, createdAt(sort: Desc)], name: "idx_kstory_user")
+  @@map("knowledge_storyboards")
+}
+
+/// 科普渲染任务：结构与 video_jobs 对齐但 product/template 可空，共享渲染管线。
+model KnowledgeJob {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  contentKind    String    @default("knowledge") @map("content_kind") @db.VarChar(20)
+  scriptId       String?   @map("script_id") @db.Uuid
+  storyboardId   String?   @map("storyboard_id") @db.Uuid
+  batchId        String?   @map("batch_id") @db.Uuid
+  status         String    @default("pending") @db.VarChar(20)
+  inputJson      Json      @map("input_json")
+  outputPath     String?   @map("output_path")
+  thumbnailPath  String?   @map("thumbnail_path")
+  errorMessage   String?   @map("error_message")
+  attempt        Int       @default(0) @db.SmallInt
+  idempotencyKey String    @map("idempotency_key") @db.VarChar(128)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  completedAt    DateTime? @map("completed_at") @db.Timestamptz(6)
+
+  script      KnowledgeScript?      @relation(fields: [scriptId], references: [id])
+  storyboard  KnowledgeStoryboard?  @relation(fields: [storyboardId], references: [id])
+  batch       KnowledgeBatch?       @relation(fields: [batchId], references: [id])
+  voiceTracks VoiceTrack[]
+  // 科普额度流水复用 usage_records（video_job_id 留空、meta 记 knowledge_job_id），
+  // 不建 Prisma 双向关系，避免与商品线 VideoJob 的多重关系歧义。
+
+  @@unique([userId, idempotencyKey], name: "uq_kjobs_idem")
+  @@index([userId, createdAt(sort: Desc)], name: "idx_kjobs_user")
+  @@index([batchId], name: "idx_kjobs_batch")
+  @@map("knowledge_jobs")
+}
+
+/// 音轨：provider / billed_chars 支撑采购 TTS 成本归因与供应商切换（FR-KV-07）。
+model VoiceTrack {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  jobId        String   @map("job_id") @db.Uuid
+  provider     String   @db.VarChar(40)
+  voiceId      String   @map("voice_id") @db.VarChar(60)
+  voice        String   @db.VarChar(60)
+  speed        Decimal  @db.Decimal(4, 2)
+  audioPath    String?  @map("audio_path")
+  subtitlePath String?  @map("subtitle_path")
+  billedChars  Int      @default(0) @map("billed_chars")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  job KnowledgeJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId], name: "idx_voice_job")
+  @@map("voice_tracks")
+}
+
+/// 批量创作批次：一次提交 N 主题，失败隔离与只重试失败项（FR-KV-10/11）。
+model KnowledgeBatch {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  topics       Json
+  config       Json
+  total        Int      @db.SmallInt
+  succeeded    Int      @default(0) @db.SmallInt
+  failed       Int      @default(0) @db.SmallInt
+  status       String   @default("processing") @db.VarChar(20)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  jobs KnowledgeJob[]
+
+  @@index([userId, createdAt(sort: Desc)], name: "idx_kbatch_user")
+  @@map("knowledge_batches")
+}

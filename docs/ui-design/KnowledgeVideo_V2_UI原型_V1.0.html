@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>知识科普视频 V2 · UI 原型 V1.0</title>
+<style>
+/* ============ Design Tokens：完整沿用 globals.css V1.1（OKLCH 暖调编辑风） ============ */
+@font-face{font-family:"Fraunces";font-style:normal;font-weight:400 700;font-display:swap;src:url("../../public/fonts/fraunces-latin-var.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Plus Jakarta Sans";font-style:normal;font-weight:400 700;font-display:swap;src:url("../../public/fonts/plus-jakarta-sans-latin-var.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{
+  --paper:oklch(97.5% .006 78);--paper-2:oklch(94.5% .01 78);--surface:oklch(100% 0 0);
+  --ink:oklch(25% .022 58);--ink-2:oklch(43% .016 58);--ink-3:oklch(52% .012 58);
+  --line:oklch(88% .012 75);--line-strong:oklch(80% .016 75);
+  --brand:oklch(44% .068 155);--brand-deep:oklch(31% .052 155);--brand-soft:oklch(94% .022 155);--brand-tint:oklch(97.5% .01 155);
+  --gold:oklch(74% .095 78);--gold-deep:oklch(58% .085 62);--gold-soft:oklch(95% .024 78);
+  --success:oklch(54% .105 150);--success-soft:oklch(95% .03 150);
+  --error:oklch(55% .16 26);--error-soft:oklch(96% .02 26);
+  --warning:oklch(70% .12 72);--warning-soft:oklch(96% .03 78);
+  --info:oklch(58% .09 235);--info-soft:oklch(95% .025 235);
+  --success-fg:oklch(52% .105 150);--info-fg:oklch(52% .09 235);--warning-fg:oklch(54% .085 62);--error-fg:oklch(54% .16 26);--error-solid:oklch(46% .16 26);
+  --brand-fg:var(--brand);--focus-ring:var(--brand);
+  --font-display:"Fraunces","Songti SC","STSong",Georgia,serif;
+  --font-sans:"Plus Jakarta Sans",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  --fs-xs:.72rem;--fs-sm:.82rem;--fs-base:.95rem;--fs-md:1.1rem;--fs-lg:1.5rem;
+  --sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:20px;--sp-6:24px;--sp-8:32px;--sp-10:40px;--sp-12:48px;
+  --r-sm:8px;--r-md:12px;--r-lg:18px;--r-xl:26px;
+  --shadow-1:0 1px 2px oklch(25% .02 58/.05);--shadow-2:0 8px 28px -12px oklch(25% .03 58/.18);
+  --ease:cubic-bezier(.22,.61,.36,1);
+}
+:root[data-theme="dark"]{
+  --paper:oklch(17% .012 70);--paper-2:oklch(21% .015 70);--surface:oklch(23% .014 70);
+  --ink:oklch(94% .008 75);--ink-2:oklch(78% .012 75);--ink-3:oklch(62% .012 70);
+  --line:oklch(32% .014 70);--line-strong:oklch(40% .016 70);
+  --brand-soft:oklch(28% .035 155);--brand-tint:oklch(22% .02 155);--gold-soft:oklch(28% .03 78);
+  --success-soft:oklch(26% .04 150);--error-soft:oklch(27% .05 26);--warning-soft:oklch(28% .04 78);--info-soft:oklch(27% .04 235);
+  --success-fg:oklch(70% .105 150);--info-fg:oklch(70% .09 235);--warning-fg:oklch(70% .085 62);--error-fg:oklch(70% .16 26);
+  --brand-fg:oklch(74% .09 155);--focus-ring:oklch(74% .095 78);
+  --shadow-1:0 1px 2px oklch(0 0 0/.3);--shadow-2:0 10px 30px -10px oklch(0 0 0/.5);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;scrollbar-gutter:stable}
+body{font-family:var(--font-sans);font-size:var(--fs-base);line-height:1.6;color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased;padding-top:52px}
+a{color:inherit;text-decoration:none}button{font-family:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--focus-ring);outline-offset:3px;border-radius:4px}
+h1,h2,h3,h4{font-weight:600}
+.tabular{font-variant-numeric:tabular-nums}
+.muted{color:var(--ink-3);font-size:.76rem;line-height:1.5}
+
+/* ============ 原型工具条（非产品 UI） ============ */
+.proto-bar{position:fixed;inset:0 0 auto;height:52px;z-index:300;background:var(--brand-deep);color:#fff;display:flex;align-items:center;gap:12px;padding:0 16px;box-shadow:var(--shadow-2)}
+.proto-bar .pb-mark{font-family:var(--font-display);font-size:.95rem;white-space:nowrap;display:flex;align-items:center;gap:8px}
+.proto-bar .pb-mark i{width:24px;height:24px;border-radius:6px;background:var(--gold);color:var(--brand-deep);display:grid;place-items:center;font-style:normal;font-size:.72rem;font-weight:700}
+.proto-bar select{min-height:34px;max-width:340px;padding:0 8px;border-radius:8px;border:1px solid oklch(100% 0 0/.35);background:oklch(100% 0 0/.12);color:#fff;font-size:.78rem;font-family:inherit}
+.proto-bar select option{background:var(--brand-deep);color:#fff}
+.proto-bar .pb-note{margin-left:auto;font-size:.72rem;opacity:.85;max-width:36vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.proto-bar .pb-toggle{min-height:34px;padding:0 10px;border-radius:8px;border:1px solid oklch(100% 0 0/.35);background:transparent;color:#fff;font-size:.74rem;font-weight:600}
+
+/* ============ App shell ============ */
+.app-body{display:grid;grid-template-columns:220px 1fr;min-height:calc(100vh - 52px)}
+.app-side{background:var(--surface);border-right:1px solid var(--line);padding:var(--sp-6) 0;display:flex;flex-direction:column;position:sticky;top:52px;height:calc(100vh - 52px)}
+.app-side .logo{padding:0 20px var(--sp-8);font-family:var(--font-display);font-size:1.05rem;font-weight:600;display:flex;align-items:center;gap:8px}
+.app-side .logo i{width:26px;height:26px;border-radius:7px;background:var(--brand-deep);color:var(--gold);display:grid;place-items:center;font-size:.8rem;font-style:normal}
+.app-side .logo em{font-family:var(--font-sans);font-style:normal;font-size:.6rem;font-weight:700;letter-spacing:.06em;color:var(--gold-deep);background:var(--gold-soft);padding:2px 6px;border-radius:99px}
+.app-side nav{display:flex;flex-direction:column;gap:2px}
+.app-side nav .nav-cap{padding:14px 20px 4px;font-size:.64rem;letter-spacing:.14em;color:var(--ink-3);font-weight:700}
+.app-side nav a{display:flex;align-items:center;gap:10px;padding:11px 20px;min-height:44px;font-size:.82rem;color:var(--ink-2);font-weight:600;border-left:3px solid transparent;transition:all .18s var(--ease)}
+.app-side nav a .ico{width:18px;text-align:center;opacity:.85}
+.app-side nav a:hover{background:var(--paper-2)}
+.app-side nav a.active{background:var(--brand-tint);color:var(--brand-deep);border-left-color:var(--brand-fg)}
+.app-side nav a.legacy{color:var(--ink-3)}
+.app-side nav a .newtag{margin-left:auto;font-size:.6rem;color:var(--brand-fg);background:var(--brand-soft);padding:1px 6px;border-radius:99px;font-weight:700}
+.side-foot{margin-top:auto;padding:var(--sp-4) 20px;font-size:.72rem;color:var(--ink-3);border-top:1px solid var(--line)}
+.side-foot b{color:var(--brand-fg)}
+.app-main{padding:clamp(20px,3vw,36px);min-width:0;max-width:1500px;width:100%}
+.scene[hidden]{display:none!important}
+.app-top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:var(--sp-6);flex-wrap:wrap}
+.app-top h1{font-family:var(--font-display);font-size:var(--fs-lg);font-weight:500;line-height:1.3}
+.app-top .lede{font-size:.8rem;color:var(--ink-3);margin-top:4px}
+.app-top .who{display:flex;align-items:center;gap:10px;font-size:.78rem;color:var(--ink-2)}
+.avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(140deg,var(--gold),var(--gold-deep));color:#fff;display:grid;place-items:center;font-size:.72rem;font-weight:700}
+.muted{color:var(--ink-3);font-size:.76rem;line-height:1.5}
+.section-line{display:flex;align-items:center;justify-content:space-between;margin:var(--sp-8) 0 var(--sp-4)}
+.section-line h2{font-size:.95rem}
+.section-line a{font-size:.76rem;color:var(--brand-fg);font-weight:600}
+
+/* ============ 通用组件（沿用 ui.tsx / globals.css） ============ */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border-radius:10px;font-weight:600;font-size:.86rem;border:1px solid transparent;transition:all .2s var(--ease)}
+.btn-primary{background:var(--brand-deep);color:oklch(100% 0 0)}
+.btn-primary:hover:not(:disabled){background:var(--brand);transform:translateY(-1px);box-shadow:var(--shadow-2)}
+.btn-ghost{background:transparent;border-color:var(--line-strong);color:var(--ink)}
+.btn-ghost:hover:not(:disabled){border-color:var(--brand-fg);color:var(--brand-fg)}
+.btn-sm{min-height:44px;padding:0 14px;font-size:.78rem}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.field{display:flex;flex-direction:column;gap:8px;min-width:0}
+.field label{font-size:.8rem;font-weight:600}
+.field input,.field textarea,.field select{min-height:44px;padding:10px 14px;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface);color:var(--ink);font-size:.9rem;font-family:inherit;transition:border-color .2s,box-shadow .2s}
+.field textarea{resize:vertical;line-height:1.6}
+.field input:focus,.field textarea:focus,.field select:focus{outline:none;border-color:var(--brand-fg);box-shadow:0 0 0 3px var(--brand-soft)}
+.field .hint{font-size:.72rem;line-height:1.5;color:var(--ink-3)}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:99px;font-size:.74rem;font-weight:700;white-space:nowrap}
+.badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.badge.ok{background:var(--success-soft);color:var(--success-fg)}
+.badge.processing{background:var(--info-soft);color:var(--info-fg)}
+.badge.wait{background:var(--warning-soft);color:var(--warning-fg)}
+.badge.fail{background:var(--error-soft);color:var(--error-fg)}
+.badge.neutral{background:var(--paper-2);color:var(--ink-2)}
+.card{border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface)}
+.stat{padding:var(--sp-6);border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface)}
+.stat .k{font-size:.72rem;color:var(--ink-3);letter-spacing:.08em;text-transform:uppercase;font-weight:700}
+.stat .v{font-family:var(--font-display);font-size:2.2rem;line-height:1.1;margin-top:8px}
+.stat .v small{font-size:.85rem;color:var(--ink-3);font-family:var(--font-sans)}
+.stat.accent{background:linear-gradient(140deg,var(--brand-deep),var(--brand));color:#fff;border-color:transparent}
+.stat.accent .k,.stat.accent .v small{color:oklch(100% 0 0/.8)}
+.stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:var(--sp-4);margin-bottom:var(--sp-8)}
+.empty-state{padding:var(--sp-12);text-align:center;border:1px dashed var(--line-strong);border-radius:var(--r-md);color:var(--ink-3)}
+.skeleton{min-height:100px;display:flex;flex-direction:column;justify-content:center;border:1px solid var(--line);border-radius:var(--r-md);padding:20px;background:var(--surface)}
+.skeleton-line{height:12px;border-radius:6px;background:var(--paper-2);margin-bottom:10px}
+.error-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:var(--sp-4);border:1px solid var(--error-fg);border-radius:var(--r-md);background:var(--error-soft);color:var(--error-fg);font-size:.82rem;font-weight:600}
+.boundary{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:var(--sp-4);border:1px solid var(--gold);border-radius:10px;background:var(--gold-soft);font-size:.82rem}
+
+/* ============ 科普专属新组件 ============ */
+/* 核验徽章：图标 + 文字 + 颜色三重编码，绝不只靠颜色（继承 A-03 双编码原则） */
+.vb{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:99px;font-size:.7rem;font-weight:700;white-space:nowrap}
+.vb .vi{width:14px;height:14px;border-radius:50%;display:grid;place-items:center;font-size:.6rem;font-weight:700;border:1.5px solid currentColor;flex:none}
+.vb.ok{background:var(--success-soft);color:var(--success-fg)}
+.vb.check{background:var(--warning-soft);color:var(--warning-fg)}
+.vb.low{background:var(--error-soft);color:var(--error-fg)}
+
+/* 三步向导步骤条 */
+.wizard{display:flex;gap:6px;margin-bottom:var(--sp-8);flex-wrap:wrap;align-items:center}
+.wstep{display:flex;align-items:center;gap:8px;min-height:44px;font-size:.72rem;font-weight:600;color:var(--ink-3);padding:6px 12px;border-radius:99px}
+.wstep i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:.66rem;background:var(--paper-2);border:1px solid var(--line)}
+.wstep.done{color:var(--brand-fg)}.wstep.done i{background:var(--brand-soft);border-color:var(--brand-fg)}
+.wstep.cur{color:var(--brand-deep);background:var(--brand-tint)}.wstep.cur i{background:var(--brand-deep);color:#fff;border-color:var(--brand-deep)}
+
+/* 创作双栏 */
+.create-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:var(--sp-8);align-items:start}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:var(--sp-6)}
+.panel h3{font-size:.9rem;margin-bottom:var(--sp-4)}
+.preview-wrap{position:sticky;top:20px}
+.phone{aspect-ratio:9/16;border-radius:var(--r-lg);overflow:hidden;position:relative;box-shadow:var(--shadow-2);display:flex;flex-direction:column;justify-content:space-between;padding:22px;color:#fff;background:linear-gradient(160deg,oklch(30% .04 250),oklch(18% .03 155))}
+.phone .ph-tag{font-size:.58rem;letter-spacing:.12em;opacity:.8}
+.phone .ph-title{font-family:var(--font-display);font-size:1.45rem;line-height:1.15;text-shadow:0 2px 8px oklch(0 0 0/.35)}
+.phone .ph-sub{font-size:.7rem;opacity:.9;margin-top:8px;line-height:1.5}
+.phone .ph-cta{align-self:flex-start;font-size:.6rem;letter-spacing:.08em;border:1px solid oklch(100% 0 0/.6);padding:6px 12px;border-radius:99px}
+.preview-cap{text-align:center;font-size:.68rem;color:var(--ink-3);margin-top:10px}
+
+/* 核验提示条 */
+.verify-note{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:var(--r-md);font-size:.82rem;font-weight:600;margin-bottom:var(--sp-5)}
+.verify-note.warn{background:var(--warning-soft);color:var(--warning-fg);border:1px solid var(--warning-fg)}
+.verify-note.good{background:var(--success-soft);color:var(--success-fg);border:1px solid var(--success-fg)}
+.verify-note .vn-ico{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;border:1.5px solid currentColor;font-size:.7rem;flex:none}
+
+/* 脚本分段 */
+.script-block{border:1px solid var(--line);border-radius:var(--r-sm);padding:12px 14px;margin-bottom:10px;background:var(--paper)}
+.script-block .sb-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.script-block .sb-head b{font-size:.8rem}
+.script-block p{font-size:.8rem;color:var(--ink-2);line-height:1.6}
+
+/* 场景卡（五场景） */
+.scene-list{display:flex;flex-direction:column;gap:8px}
+.scene-card{border:1px solid var(--line);border-radius:var(--r-md);padding:12px 14px;background:var(--surface);display:grid;grid-template-columns:30px 1fr;gap:12px;transition:border-color .2s,box-shadow .2s}
+.scene-card.flag{border-color:var(--error-fg);box-shadow:0 0 0 1px var(--error-soft)}
+.scene-card .sc-no{width:30px;height:30px;border-radius:9px;background:var(--brand-tint);color:var(--brand-deep);display:grid;place-items:center;font-weight:700;font-size:.82rem}
+.scene-card .sc-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px}
+.scene-card .sc-type{font-size:.78rem;font-weight:700}
+.scene-card .sc-dur{font-size:.68rem;color:var(--ink-3)}
+.scene-card .sc-text{font-size:.8rem;color:var(--ink-2);line-height:1.55}
+.scene-card .sc-meta{margin-top:7px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.scene-card .sc-anim{font-size:.66rem;color:var(--ink-3);background:var(--paper-2);padding:2px 8px;border-radius:99px}
+.scene-card .sc-fix{font-size:.68rem;color:var(--brand-fg);font-weight:700;background:none;border:none;min-height:32px;padding:0 4px}
+
+/* 音色选择卡 */
+.voice-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.voice-card{border:1px solid var(--line-strong);border-radius:var(--r-md);padding:12px;background:var(--surface);text-align:left;min-height:76px;transition:all .18s var(--ease)}
+.voice-card:hover{border-color:var(--brand-fg)}
+.voice-card.selected{border-color:var(--brand-fg);box-shadow:0 0 0 2px var(--brand-soft);background:var(--brand-tint)}
+.voice-card b{display:block;font-size:.8rem}
+.voice-card span{font-size:.68rem;color:var(--ink-3)}
+.voice-card .vc-tone{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--gold);margin-right:6px}
+.speed-row{display:flex;align-items:center;gap:12px;margin-top:var(--sp-5)}
+.speed-row input[type=range]{flex:1;accent-color:var(--brand-fg)}
+.speed-row .sp-val{font-size:.8rem;font-weight:700;min-width:44px;text-align:right}
+.switch-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:var(--sp-5);font-size:.82rem;font-weight:600}
+.sw{width:40px;height:24px;border-radius:99px;background:var(--line-strong);position:relative;border:none;transition:background .2s}
+.sw[aria-checked="true"]{background:var(--brand)}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw[aria-checked="true"]::after{transform:translateX(16px)}
+.align-note{margin-top:var(--sp-5);background:var(--info-soft);color:var(--info-fg);border-radius:var(--r-sm);padding:10px 12px;font-size:.74rem;font-weight:600}
+
+/* 渲染进度 */
+.render-prog{margin-top:var(--sp-5)}
+.render-prog .rp-head{display:flex;justify-content:space-between;font-size:.76rem;font-weight:600;margin-bottom:6px}
+.track{height:8px;border-radius:99px;background:var(--paper-2);overflow:hidden}
+.track i{display:block;height:100%;background:var(--brand);width:0;transition:width .4s var(--ease)}
+.track.split{display:flex}.track.split .seg-ok{background:var(--success-fg)}.track.split .seg-fail{background:var(--error-fg)}
+
+/* 批量主题输入 */
+.batch-input{min-height:170px;font-family:var(--font-sans);font-size:.86rem;line-height:1.9}
+.chip-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:var(--sp-3)}
+.chip{font-size:.72rem;border:1px solid var(--line);border-radius:var(--r-sm);padding:6px 10px;background:var(--paper)}
+.batch-stat{display:flex;gap:16px;flex-wrap:wrap;font-size:.78rem;margin-bottom:var(--sp-4)}
+.batch-stat b{font-size:1rem;font-family:var(--font-display)}
+.batch-task{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border:1px solid var(--line);border-radius:var(--r-sm);font-size:.78rem;margin-bottom:6px;background:var(--surface)}
+
+/* 快捷入口卡 */
+.quick-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--sp-4)}
+.quick-card{border:1px solid var(--line);border-radius:var(--r-md);padding:var(--sp-6);background:var(--surface);text-align:left;transition:all .2s var(--ease)}
+.quick-card:hover{transform:translateY(-3px);box-shadow:var(--shadow-2);border-color:var(--brand-fg)}
+.quick-card .qc-ico{width:38px;height:38px;border-radius:10px;background:var(--brand-soft);color:var(--brand-deep);display:grid;place-items:center;font-size:1.1rem;margin-bottom:12px}
+.quick-card b{display:block;font-size:.92rem;margin-bottom:4px}
+.quick-card span{font-size:.74rem;color:var(--ink-3);line-height:1.5}
+
+/* 视频列表行 */
+.vrow{display:grid;grid-template-columns:46px 1fr auto auto;gap:var(--sp-4);align-items:center;padding:12px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);margin-bottom:10px}
+.vrow .vt{width:46px;height:62px;border-radius:8px;background:linear-gradient(160deg,oklch(40% .06 250),oklch(22% .04 155))}
+.vrow .info b{font-size:.84rem;display:block}
+.vrow .info span{font-size:.68rem;color:var(--ink-3)}
+
+/* 看板条形 */
+.bar-row{display:grid;grid-template-columns:120px 1fr 40px;gap:12px;align-items:center;font-size:.78rem;margin-bottom:12px}
+.bar-row .bar{height:12px;border-radius:99px;background:var(--paper-2);overflow:hidden}
+.bar-row .bar i{display:block;height:100%;background:var(--brand)}
+
+@media(max-width:1023px){.app-body{grid-template-columns:1fr}.app-side{display:none}.app-main{padding:20px}.create-grid{grid-template-columns:1fr}.preview-wrap{position:static;max-width:320px}}
+@media(max-width:639px){.app-main{padding:16px}.voice-grid{grid-template-columns:1fr}.stat-row{grid-template-columns:1fr}.bar-row{grid-template-columns:84px 1fr 36px}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+
+<!-- ============ 原型工具条 ============ -->
+<div class="proto-bar">
+  <span class="pb-mark"><i>知</i>知识科普视频 V2 · UI 原型</span>
+  <select id="sceneSelect" aria-label="切换原型页面">
+    <option value="home">① 工作台 · 科普主线</option>
+    <option value="create-topic">② 科普创作 Step 1 · 主题输入</option>
+    <option value="create-review">③ 科普创作 Step 2 · 脚本与分镜核验（核心）</option>
+    <option value="create-voice">④ 科普创作 Step 3 · 配音字幕与渲染</option>
+    <option value="batch">⑤ 批量创作中心</option>
+    <option value="insights">⑥ 内容看板</option>
+  </select>
+  <button class="pb-toggle" id="themeToggle" aria-pressed="false">◐ 暗色</button>
+  <span class="pb-note" id="sceneNote">沿用工程 OKLCH token · 科普主线导航 · 核验徽章三重编码</span>
+</div>
+
+<div class="app-body">
+  <!-- ============ 侧栏：科普主线导航 ============ -->
+  <aside class="app-side">
+    <div class="logo"><i>知</i>知识工坊 <em>科普</em></div>
+    <nav>
+      <div class="nav-cap">创作</div>
+      <a href="#" data-nav="home"><span class="ico">◫</span>工作台</a>
+      <a href="#" data-nav="create-topic"><span class="ico">✦</span>科普创作</a>
+      <a href="#" data-nav="batch"><span class="ico">▤</span>批量创作<span class="newtag">NEW</span></a>
+      <a href="#" data-nav="insights"><span class="ico">◈</span>内容看板<span class="newtag">NEW</span></a>
+      <a href="#" data-nav="videos"><span class="ico">▶</span>我的视频</a>
+      <div class="nav-cap">存量能力（保留）</div>
+      <a href="#" class="legacy" data-nav="legacy"><span class="ico">▦</span>商品管理</a>
+      <a href="#" class="legacy" data-nav="legacy"><span class="ico">▧</span>模板选择</a>
+    </nav>
+    <div class="side-foot">剩余额度 <b class="tabular">48</b> 次 / 月<br>采购 TTS · 知性女声</div>
+  </aside>
+
+  <main class="app-main">
+
+  <!-- ==================== 场景 1：工作台 ==================== -->
+  <section class="scene" data-scene="home">
+    <div class="app-top">
+      <div><h1>科普创作工作台</h1><p class="lede">输入一个主题，产出一条可信、有声、可直接发布的科普短视频。</p></div>
+      <div class="who"><span class="avatar">创</span><span>创作者 · 李科</span></div>
+    </div>
+    <div class="stat-row">
+      <div class="stat accent"><div class="k">本月已生成</div><div class="v">23 <small>条</small></div></div>
+      <div class="stat"><div class="k">渲染成功率</div><div class="v">96<small>%</small></div></div>
+      <div class="stat"><div class="k">平均渲染耗时</div><div class="v">38 <small>秒</small></div></div>
+      <div class="stat"><div class="k">剩余额度</div><div class="v">48 <small>次</small></div></div>
+    </div>
+    <div class="section-line"><h2>开始创作</h2><a href="#" data-nav="batch">批量创作 →</a></div>
+    <div class="quick-grid">
+      <button class="quick-card" data-nav="create-topic"><span class="qc-ico">✦</span><b>单条科普创作</b><span>输入主题 → 脚本分镜核验 → 配音渲染，三步出片。</span></button>
+      <button class="quick-card" data-nav="batch"><span class="qc-ico">▤</span><b>批量创作中心</b><span>一次输入最多 30 个主题，共享配置，失败项单独重试。</span></button>
+      <button class="quick-card" data-nav="insights"><span class="qc-ico">◈</span><b>内容看板</b><span>成功率、校验失败率、主题分类 TOP 与成本趋势。</span></button>
+    </div>
+    <div class="section-line"><h2>最近生成</h2><a href="#" data-nav="videos">查看全部 →</a></div>
+    <div class="vrow"><div class="vt"></div><div class="info"><b>为什么天空是蓝色的？</b><span>30s · 科技知识模板 · 科普</span></div><span class="badge ok">已完成</span><button class="btn btn-ghost btn-sm">下载</button></div>
+    <div class="vrow"><div class="vt"></div><div class="info"><b>为什么飞机窗户是圆角的？</b><span>30s · 极简知识模板 · 科普</span></div><span class="badge ok">已完成</span><button class="btn btn-ghost btn-sm">下载</button></div>
+  </section>
+
+  <!-- ==================== 场景 2：Step 1 主题输入 ==================== -->
+  <section class="scene" data-scene="create-topic" hidden>
+    <div class="app-top"><div><h1>科普创作</h1><p class="lede">Step 1 / 3 · 定义主题与输出偏好</p></div><span class="badge neutral">科普 content_kind=knowledge</span></div>
+    <div class="wizard">
+      <span class="wstep cur"><i>1</i>主题输入</span><span class="wstep"><i>2</i>脚本与分镜</span><span class="wstep"><i>3</i>配音与渲染</span>
+    </div>
+    <div class="create-grid">
+      <div class="panel">
+        <h3>视频主题</h3>
+        <div class="field"><label for="topic">输入一个知识问题或知识点</label>
+          <textarea id="topic" class="batch-input" style="min-height:92px" placeholder="例如：为什么天空是蓝色的？">为什么天空是蓝色的？</textarea>
+          <span class="hint">必填 · ≤120 字。空主题不会调用 AI。科普主题将强制事实核验。</span>
+        </div>
+        <div class="field" style="margin-top:20px"><label>视频时长</label>
+          <div class="chip-row"><button class="chip">15 秒</button><button class="chip" style="border-color:var(--brand-fg);color:var(--brand-fg);background:var(--brand-tint)">30 秒</button></div>
+        </div>
+        <div class="field" style="margin-top:20px"><label for="aud">目标受众</label><select id="aud"><option>普通大众</option><option>中小学生</option><option>发烧友</option></select></div>
+        <div class="field" style="margin-top:20px"><label for="sty">视觉风格</label><select id="sty"><option>科技知识</option><option>极简知识</option></select></div>
+        <div class="wizard-actions" style="display:flex;gap:10px;margin-top:28px;flex-wrap:wrap;align-items:center">
+          <button class="btn btn-primary" data-nav="create-review">生成脚本与分镜 →</button>
+          <span class="muted">将消耗 1 次额度 · AI 两阶段生成（脚本 → 分镜）</span>
+        </div>
+      </div>
+      <div class="preview-wrap">
+        <div class="phone"><span class="ph-tag">KNOWLEDGE · 30S</span><span class="ph-title">主题预览<br>将在此呈现</span><span class="ph-sub">五场景结构：Hook → Explanation → Diagram → Highlight → Ending</span><span class="ph-cta">关注我 · 每天学一点</span></div>
+        <div class="preview-cap">9:16 示意 · 深色科普风（沿用工程预览组件）</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 场景 3：Step 2 脚本与分镜核验（核心） ==================== -->
+  <section class="scene" data-scene="create-review" hidden>
+    <div class="app-top"><div><h1>脚本与分镜核验</h1><p class="lede">Step 2 / 3 · AI 两阶段产出，事实核验是发布前必经闸口</p></div><span class="badge neutral">主题：为什么天空是蓝色的？</span></div>
+    <div class="wizard">
+      <span class="wstep done"><i>✓</i>主题输入</span><span class="wstep cur"><i>2</i>脚本与分镜</span><span class="wstep"><i>3</i>配音与渲染</span>
+    </div>
+    <div class="verify-note warn" id="verifyNote"><span class="vn-ico">!</span><span id="verifyNoteText">检测到 2 处需核验内容（1 处低置信），请逐条确认后继续</span></div>
+    <div class="create-grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+      <div class="panel">
+        <h3>AI 脚本（可编辑）</h3>
+        <div class="script-block"><div class="sb-head"><b>标题</b><span class="vb ok"><span class="vi">✓</span>已核验</span></div><p>天空为什么是蓝色的？一个关于光的秘密</p></div>
+        <div class="script-block"><div class="sb-head"><b>开场钩子</b><span class="vb ok"><span class="vi">✓</span>已核验</span></div><p>你有没有想过，晴朗的天空，为什么不是白色而是蓝色？</p></div>
+        <div class="script-block"><div class="sb-head"><b>知识解释</b><span class="vb check" id="scriptVb"><span class="vi">!</span>需核验</span></div><p>阳光进入大气层时，波长较短的蓝光比红光更容易被空气分子散射，向四面八方散开——这就是瑞利散射。</p></div>
+        <div class="script-block"><div class="sb-head"><b>结论</b><span class="vb ok"><span class="vi">✓</span>已核验</span></div><p>所以天空的蓝，本质是光与大气玩的一场"散射游戏"。</p></div>
+      </div>
+      <div class="panel">
+        <h3>分镜 · 五场景 <span class="muted">（时长合计 30s）</span></h3>
+        <div class="scene-list">
+          <div class="scene-card"><div class="sc-no">1</div><div><div class="sc-top"><span class="sc-type">Hook</span><span class="sc-dur">4s</span><span class="vb ok"><span class="vi">✓</span>已核验</span></div><div class="sc-text">晴朗的天空，为什么是蓝色的？</div><div class="sc-meta"><span class="sc-anim">fade-in</span></div></div></div>
+          <div class="scene-card" id="scene2"><div class="sc-no">2</div><div><div class="sc-top"><span class="sc-type">Explanation</span><span class="sc-dur">6s</span><span class="vb check" id="scene2vb"><span class="vi">!</span>需核验</span></div><div class="sc-text">阳光里的蓝光，更容易被空气分子散射开来。</div><div class="sc-meta"><span class="sc-anim">slide-up</span><button class="sc-fix">核验此句</button></div></div></div>
+          <div class="scene-card flag" id="scene3"><div class="sc-no">3</div><div><div class="sc-top"><span class="sc-type">Diagram</span><span class="sc-dur">8s</span><span class="vb low" id="scene3vb"><span class="vi">⚠</span>低置信 · 无来源</span></div><div class="sc-text">蓝光波长约 450nm，散射强度与波长的四次方成反比。</div><div class="sc-meta"><span class="sc-anim">draw</span><button class="sc-fix">核验此句</button></div></div></div>
+          <div class="scene-card"><div class="sc-no">4</div><div><div class="sc-top"><span class="sc-type">Highlight</span><span class="sc-dur">7s</span><span class="vb ok"><span class="vi">✓</span>已核验</span></div><div class="sc-text">这就是"瑞利散射"——天空呈蓝色的真正原因。</div><div class="sc-meta"><span class="sc-anim">scale-in</span></div></div></div>
+          <div class="scene-card"><div class="sc-no">5</div><div><div class="sc-top"><span class="sc-type">Ending</span><span class="sc-dur">5s</span><span class="vb ok"><span class="vi">✓</span>已核验</span></div><div class="sc-text">一个日常现象，背后是物理学的巧妙设计。</div><div class="sc-meta"><span class="sc-anim">fade-in</span></div></div></div>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:24px;flex-wrap:wrap;align-items:center">
+      <button class="btn btn-ghost">手动编辑分镜</button>
+      <button class="btn btn-ghost" id="verifyBtn">逐条核验</button>
+      <button class="btn btn-primary" id="toVoiceBtn" data-nav="create-voice" disabled aria-describedby="gateHint">确认并继续配音 →</button>
+      <span class="muted" id="gateHint">核验未全部完成前禁止进入渲染（服务端强制校验，前端不可绕过）</span>
+    </div>
+  </section>
+
+  <!-- ==================== 场景 4：Step 3 配音字幕与渲染 ==================== -->
+  <section class="scene" data-scene="create-voice" hidden>
+    <div class="app-top"><div><h1>配音字幕与渲染</h1><p class="lede">Step 3 / 3 · 采购 TTS · 音画同步校验</p></div><span class="badge ok">核验已通过</span></div>
+    <div class="wizard">
+      <span class="wstep done"><i>✓</i>主题输入</span><span class="wstep done"><i>✓</i>脚本与分镜</span><span class="wstep cur"><i>3</i>配音与渲染</span>
+    </div>
+    <div class="create-grid">
+      <div class="panel">
+        <h3>旁白音色</h3>
+        <div class="voice-grid">
+          <button class="voice-card selected"><b><span class="vc-tone"></span>知性女声</b><span>普通话 · 授权音色</span></button>
+          <button class="voice-card"><b><span class="vc-tone" style="background:var(--brand)"></span>沉稳男声</b><span>普通话 · 授权音色</span></button>
+          <button class="voice-card"><b><span class="vc-tone" style="background:var(--info)"></span>亲和女声</b><span>普通话 · 授权音色</span></button>
+        </div>
+        <div class="speed-row"><span class="muted" style="min-width:34px">语速</span><input type="range" min="6" max="14" value="10" aria-label="语速"><span class="sp-val">1.0×</span></div>
+        <div class="switch-row"><span>显示字幕</span><button class="sw" role="switch" aria-checked="true" aria-label="显示字幕"></button></div>
+        <div class="align-note">✓ 音画对齐校验通过 · 5 场景误差均 ≤ 0.3s · 字幕与分镜文本一致</div>
+        <div class="render-prog">
+          <div class="rp-head"><span>渲染进度</span><span class="tabular" id="progText">待开始</span></div>
+          <div class="track"><i id="progBar"></i></div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:24px;flex-wrap:wrap">
+          <button class="btn btn-ghost" data-nav="create-review">返回修改分镜</button>
+          <button class="btn btn-primary" id="renderBtn">开始渲染</button>
+          <button class="btn btn-ghost" id="downloadBtn" disabled>下载 MP4</button>
+        </div>
+      </div>
+      <div class="preview-wrap">
+        <div class="phone"><span class="ph-tag">KNOWLEDGE · 30S</span><span class="ph-title">天空为什么<br>是蓝色的？</span><span class="ph-sub">阳光里的蓝光更容易被空气分子散射，向四面八方散开。</span><span class="ph-cta">关注我 · 每天学一点</span></div>
+        <div class="preview-cap">9:16 成片预览 · 字幕随旁白同步出现</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 场景 5：批量创作中心 ==================== -->
+  <section class="scene" data-scene="batch" hidden>
+    <div class="app-top"><div><h1>批量创作中心</h1><p class="lede">一次输入多个主题，共享配置，失败项单独重试</p></div><div class="who">剩余额度 <b class="tabular">48</b></div></div>
+    <div class="create-grid">
+      <div class="panel">
+        <h3>主题列表 <span class="muted">每行一个 · 已填 20 / 30</span></h3>
+        <textarea class="batch-input" aria-label="批量主题输入">为什么天空是蓝色的？
+为什么飞机窗户是圆角的？
+为什么手机电池别充到 100%？
+为什么海水是咸的？
+彩虹为什么是弧形的？
+… 共 20 个主题</textarea>
+        <div class="muted" style="margin-top:8px">上限 30 个 · 超出禁用提交</div>
+        <h3 style="margin-top:24px">共享配置</h3>
+        <div class="chip-row"><span class="chip">时长 30s</span><span class="chip">受众 大众</span><span class="chip">风格 科技知识</span><span class="chip">音色 知性女声</span></div>
+        <div class="boundary" style="margin-top:24px"><div><b>将消耗 20 次额度</b><span>额度不足则整批拒绝，不产生部分提交</span></div><button class="btn btn-primary btn-sm">提交批量生成</button></div>
+      </div>
+      <div class="panel">
+        <h3>当前批次 <span class="muted">#KV-2081</span></h3>
+        <div class="batch-stat"><span>成功 <b style="color:var(--success-fg)">17</b></span><span>失败 <b style="color:var(--error-fg)">3</b></span><span>处理中 <b>0</b></span></div>
+        <div class="track split" style="margin-bottom:16px"><span class="seg-ok" style="width:85%"></span><span class="seg-fail" style="width:15%"></span></div>
+        <div class="batch-task"><span>主题 1 · 为什么天空是蓝色的？</span><span class="vb ok"><span class="vi">✓</span>已完成</span></div>
+        <div class="batch-task"><span>主题 7 · 电池与充电</span><span class="vb low"><span class="vi">⚠</span>核验未通过</span></div>
+        <div class="batch-task"><span>主题 13 · 海水为什么是咸的</span><span class="vb low"><span class="vi">⚠</span>TTS 超时</span></div>
+        <button class="btn btn-ghost btn-sm" style="margin-top:12px" id="retryBtn">只看失败 · 重试失败项</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 场景 6：内容看板 ==================== -->
+  <section class="scene" data-scene="insights" hidden>
+    <div class="app-top"><div><h1>内容看板</h1><p class="lede">口径与 PRD §2.2 / 方案 §1.3 一致 · 本期最小数据能力</p></div><span class="badge neutral">近 30 天</span></div>
+    <div class="stat-row">
+      <div class="stat"><div class="k">分镜一次通过率</div><div class="v">92<small>%</small></div></div>
+      <div class="stat"><div class="k">Schema 校验失败率</div><div class="v">8<small>%</small></div></div>
+      <div class="stat"><div class="k">渲染成功率</div><div class="v">96<small>%</small></div></div>
+      <div class="stat accent"><div class="k">本月产出</div><div class="v">23 <small>条</small></div></div>
+    </div>
+    <div class="create-grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+      <div class="panel"><h3>主题分类 TOP</h3>
+        <div class="bar-row"><span>生活现象</span><span class="bar"><i style="width:82%"></i></span><span>38%</span></div>
+        <div class="bar-row"><span>自然科学</span><span class="bar"><i style="width:65%"></i></span><span>30%</span></div>
+        <div class="bar-row"><span>科技原理</span><span class="bar"><i style="width:48%"></i></span><span>22%</span></div>
+        <div class="bar-row"><span>健康常识</span><span class="bar"><i style="width:22%"></i></span><span>10%</span></div>
+        <p class="muted" style="margin-top:12px">健康/金融/法律类主题命中敏感词库，强制人工核验。</p>
+      </div>
+      <div class="panel"><h3>单条综合成本 <span class="muted">（含采购 TTS 按量费）</span></h3>
+        <div class="bar-row"><span>AI token</span><span class="bar"><i style="width:40%;background:var(--info)"></i></span><span>0.42</span></div>
+        <div class="bar-row"><span>TTS 采购</span><span class="bar"><i style="width:30%;background:var(--gold)"></i></span><span>0.31</span></div>
+        <div class="bar-row"><span>渲染 CPU</span><span class="bar"><i style="width:22%;background:var(--brand)"></i></span><span>0.23</span></div>
+        <div class="bar-row"><span>存储</span><span class="bar"><i style="width:6%;background:var(--ink-3)"></i></span><span>0.06</span></div>
+        <p class="muted" style="margin-top:12px">单位：元/条 · 成本归因字段 provider / billed_chars 已落库。</p>
+      </div>
+    </div>
+  </section>
+
+  </main>
+</div>
+
+<script>
+(function(){
+  var NOTES={
+    home:"工作台已切换为科普主线；商品线降为次级入口（存量保留）",
+    "create-topic":"Step 1：主题输入 · 参数化（主题/时长/受众/风格）",
+    "create-review":"核心页：核验徽章三重编码；待核验未确认时禁止进入渲染（服务端强制）",
+    "create-voice":"采购 TTS 音色选择 · 音画对齐校验 · 渲染进度",
+    batch:"批量主题输入 · 失败隔离与重试 · 不重复扣费",
+    insights:"最小数据能力 · 成功指标口径与方案一致"
+  };
+  var SELECT=document.getElementById("sceneSelect");
+  var NOTE=document.getElementById("sceneNote");
+  var NAVMAP={home:"home","create-topic":"create-topic","create-review":"create-topic","create-voice":"create-topic",batch:"batch",insights:"insights"};
+
+  function switchScene(key){
+    var scenes=document.querySelectorAll(".scene");
+    scenes.forEach(function(s){s.hidden=(s.dataset.scene!==key);});
+    SELECT.value=key;
+    NOTE.textContent=NOTES[key]||"";
+    document.querySelectorAll(".app-side nav a").forEach(function(a){a.classList.remove("active");});
+    var target=NAVMAP[key];
+    if(target){
+      var link=document.querySelector('.app-side nav a[data-nav="'+target+'"]');
+      if(link)link.classList.add("active");
+    }
+    window.scrollTo({top:0,behavior:"smooth"});
+  }
+
+  SELECT.addEventListener("change",function(){switchScene(this.value);});
+  document.addEventListener("click",function(e){
+    var nav=e.target.closest("[data-nav]");
+    if(nav){e.preventDefault();var k=nav.dataset.nav;if(k==="videos"||k==="legacy"){NOTE.textContent="该页面为存量能力，原型未展开（沿用现有工程页面）";return;}switchScene(k);}
+    if(e.target.closest("#themeToggle")){
+      var root=document.documentElement;var dark=root.getAttribute("data-theme")!=="dark";
+      root.setAttribute("data-theme",dark?"dark":"light");
+      var t=document.getElementById("themeToggle");t.setAttribute("aria-pressed",String(dark));t.textContent=dark?"◑ 浅色":"◐ 暗色";
+      return;
+    }
+    if(e.target.closest("#verifyBtn")){
+      var s2=document.getElementById("scene2vb"),s3=document.getElementById("scene3vb"),sv=document.getElementById("scriptVb");
+      [s2,s3,sv].forEach(function(el){if(el){el.className="vb ok";el.innerHTML='<span class="vi">✓</span>已核验';}});
+      document.getElementById("scene3").classList.remove("flag");
+      document.getElementById("scene2").querySelector(".sc-fix").textContent="已核验";
+      document.getElementById("scene3").querySelector(".sc-fix").textContent="已核验";
+      var note=document.getElementById("verifyNote");note.className="verify-note good";note.querySelector(".vn-ico").textContent="✓";
+      document.getElementById("verifyNoteText").textContent="全部内容已核验 · 确认留痕（核验人 + 时间）";
+      document.getElementById("toVoiceBtn").disabled=false;
+      NOTE.textContent="核验完成 · 确认并继续配音已解锁";
+      return;
+    }
+    if(e.target.closest("#renderBtn")){
+      var bar=document.getElementById("progBar"),txt=document.getElementById("progText"),dl=document.getElementById("downloadBtn");
+      var p=0;txt.textContent="渲染中 0%";
+      var timer=setInterval(function(){p+=20;bar.style.width=p+"%";txt.textContent="渲染中 "+p+"%";
+        if(p>=100){clearInterval(timer);txt.textContent="已完成 100%";dl.disabled=false;NOTE.textContent="渲染完成 · 下载已解锁（成片走鉴权接口）";}
+      },320);
+      return;
+    }
+    if(e.target.closest("#retryBtn")){NOTE.textContent="仅 3 条失败项重新入队 · 已成功项不重复扣费（沿用 retry 口径）";return;}
+    var vc=e.target.closest(".voice-card");
+    if(vc){document.querySelectorAll(".voice-card").forEach(function(x){x.classList.remove("selected");});vc.classList.add("selected");return;}
+    var sw=e.target.closest(".sw");
+    if(sw){sw.setAttribute("aria-checked",sw.getAttribute("aria-checked")==="true"?"false":"true");return;}
+    var chip=e.target.closest(".chip");
+    if(chip&&chip.parentElement.closest(".panel")){/* 演示态：不切换 */}
+  });
+
+  var hk=decodeURIComponent(location.hash.slice(1));
+  switchScene(hk&&NOTES[hk]?hk:"home");
+})();
+</script>
+</body>
+</html>

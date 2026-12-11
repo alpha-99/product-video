@@ -8,11 +8,15 @@ import { ok, fail } from "../../../lib/api-response";
 import { createProduct, listProducts } from "../../../lib/products";
 import { CreateProductSchema } from "../../../shared/product.schema";
 import { ListProductsQuerySchema } from "../../../shared/api";
+import { DEMO_MODE } from "../../../lib/demo";
 
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
   try {
+    if (DEMO_MODE) {
+      return ok([]);
+    }
     const userId = resolveUserId(request.headers);
     const { take, skip } = ListProductsQuerySchema.parse({
       take: request.nextUrl.searchParams.get("take") ?? undefined,

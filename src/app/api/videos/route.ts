@@ -9,6 +9,7 @@ import { ok, fail } from "../../../lib/api-response";
 import { DomainError } from "../../../lib/errors";
 import { createVideoJob, listVideoJobs } from "../../../lib/jobs";
 import { CreateVideoRequestSchema, ListVideosQuerySchema } from "../../../shared/api";
+import { DEMO_MODE } from "../../../lib/demo";
 
 export const runtime = "nodejs";
 
@@ -30,6 +31,10 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   try {
+    // 本地演示：返回空列表，不跳登录、不查库；科普创作数据走独立 store。
+    if (DEMO_MODE) {
+      return ok([]);
+    }
     const userId = resolveUserId(request.headers);
     const { take, skip } = ListVideosQuerySchema.parse({
       take: request.nextUrl.searchParams.get("take") ?? undefined,

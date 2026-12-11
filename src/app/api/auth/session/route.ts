@@ -28,6 +28,7 @@ import {
   isLocalAuthEnabled,
   signSession,
 } from "../../../../lib/session";
+import { DEMO_MODE, DEMO_ME } from "../../../../lib/demo";
 
 export const runtime = "nodejs";
 
@@ -78,6 +79,14 @@ export async function POST(request: NextRequest) {
       throw errors.forbidden("生产环境请使用 Supabase Auth 登录");
     }
 
+    // 本地演示：不查库，签发演示会话 Cookie，返回合成用户；前端直接进工作台。
+    if (DEMO_MODE) {
+      const demoEmail = "demo@frame.video";
+      const response = ok({ id: DEMO_ME.id, email: demoEmail, quotaLeft: DEMO_ME.quotaLeft });
+      setSessionCookie(response, signSession(DEMO_ME.id, demoEmail));
+      return response;
+    }
+
     const { email, password } = LoginSchema.parse(await request.json());
     assertLoginRateLimit(request, email);
 
@@ -118,6 +127,9 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   try {
+    if (DEMO_MODE) {
+      return ok({ ...DEMO_ME, session: "demo" });
+    }
     const userId = resolveUserId(request.headers);
     const user = await db.user.findUnique({
       where: { id: userId },

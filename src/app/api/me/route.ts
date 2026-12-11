@@ -4,11 +4,16 @@ import { resolveUserId } from "../../../lib/auth";
 import { ok, fail } from "../../../lib/api-response";
 import { errors } from "../../../lib/errors";
 import { db } from "../../../lib/db";
+import { DEMO_MODE, DEMO_ME } from "../../../lib/demo";
 
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
   try {
+    // 本地演示：无条件返回合成用户，不跳登录、不查库（浏览器可能带任意 Cookie）。
+    if (DEMO_MODE) {
+      return ok(DEMO_ME);
+    }
     const userId = resolveUserId(request.headers);
     const user = await db.user.findUnique({
       where: { id: userId },
