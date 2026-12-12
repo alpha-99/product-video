@@ -658,6 +658,8 @@ h1, h2, h3, h4 { font-weight: 600; }
 .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .2s; }
 .sw[aria-checked="true"]::after { transform: translateX(16px); }
 .align-note { margin-top: var(--sp-5); background: var(--info-soft); color: var(--info-fg); border-radius: var(--r-sm); padding: 10px 12px; font-size: .74rem; font-weight: 600; }
+/* 音画偏差超阈值 / 供应商降级提示：沿用语义色，不新增色值。 */
+.align-note.warn { background: var(--warning-soft); color: var(--warning-fg); }
 
 /* 渲染进度：复用 .track，补分色进度条（成功/失败）。 */
 .render-prog { margin-top: var(--sp-5); }

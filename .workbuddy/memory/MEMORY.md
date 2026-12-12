@@ -24,7 +24,7 @@
 - 代码落点：`src/shared/knowledge.schema.ts`（契约）、`src/lib/knowledge/*`（ai/provider/sensitive/tts/gate/store）、`src/app/api/knowledge/*`（8 端点）、`src/app/(app)/knowledge/*`（3 页面）、`remotion/knowledge/*` + 独立 `remotion/knowledge.Root.tsx`/`knowledge.index.ts`、`prisma/schema.prisma` 5 模型 + `db/migrations/006_knowledge.sql`。
 - 关键实现约定：
   - 双线隔离用独立 `knowledge_jobs` 表（不碰 `video_jobs` 非空约束）+ 独立 Remotion Root；商品线零回归（242 用例通过）。
-  - 默认内存 store（`PV_KV_STORE=db` 才走 Prisma），保证无 DB 也能演示；AI/TTS 皆 Provider 抽象层自动降级（无 key 走确定性 mock）。
+  - 数据层双 store：默认内存（无 DB 也能演示）；`PV_KV_STORE=db` 时走 Prisma，**读写均已对称**（2026-12-12 补齐读分支）。走库额外要求 userId 是 UUID（科普表 user_id 为 UUID 且外键 users），演示身份 `demo-user` 固定走内存。验证命令 `PV_KV_STORE=db npm run kv:db-drill`（写入 + 新进程读回）。AI/TTS 皆 Provider 抽象层自动降级（无 key 走确定性 mock）。
   - 核验闸口服务端强制：confirm/render 双重校验，`needsCheck/low` 未确认一律 400（前端 disabled 只是提示）。
   - AppShell 已切科普主线导航；商品线降为「存量能力」分组，**首页的两个历史测试守卫必须保留**：`successRate === null ? "—"` / "按已终结任务统计"、`QUOTA_EMPTY_MESSAGE`、`/thumbnail` 消费。`remotion/Root.tsx` 必须保持恰好 1 个 `<Composition>`（phase3 守卫），故科普用独立 Root。
 - 验证状态：typecheck ✓ / build ✓ / 完整测试 242 通过 0 失败 3 跳过 / 10 项端点冒烟全通过。

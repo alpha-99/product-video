@@ -10,7 +10,7 @@
  */
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
-import { db, findJobByIdempotencyKey, listUserJobs, findUserJob } from "./db";
+import { db, findJobByIdempotencyKey, listUserJobs, findUserJob, txOptions } from "./db";
 import { toDomainProduct } from "./product-mapper";
 import { consumeQuota } from "./billing";
 import { errors } from "./errors";
@@ -96,7 +96,7 @@ export async function createVideoJob(
       });
       await consumeQuota(tx, userId, createdJob.id);
       return createdJob;
-    });
+    }, txOptions());
     return { job, created: true };
   } catch (err) {
     // 并发提交同一幂等键：唯一索引冲突时回读既有任务。

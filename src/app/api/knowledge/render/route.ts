@@ -1,15 +1,16 @@
 /**
  * POST /api/knowledge/render —— 提交科普渲染（FR-KV-06 闸口 + FR-KV-13 复用底座）。
  *
- * 顺序：鉴权 → 分镜归属 → 闸口强制校验（不可绕过）→ 幂等建任务。
- * 闸口未通过时不建任务、不扣额度。演示态额度由前端工作台口径管理；
- * 生产接 video_jobs 账本时在此事务内 consumeQuota（保留扩展点注释）。
+ * 顺序：鉴权 → 额度 → 分镜归属 → 闸口强制校验（不可绕过）→ 幂等建任务 →
+ * 后台真实渲染（render.ts）。接口立即返回 pending，前端轮询 /jobs/[id] 取真实状态。
  */
 import type { NextRequest } from "next/server";
 import { ok, fail } from "../../../../lib/api-response";
 import { RenderRequestSchema } from "../../../../shared/knowledge.schema";
-import { getStoryboard, createJob, advanceJob } from "../../../../lib/knowledge/store";
+import { getStoryboard, createJob } from "../../../../lib/knowledge/store";
 import { assertRenderAllowed } from "../../../../lib/knowledge/gate";
+import { assertQuotaAvailable } from "../../../../lib/knowledge/quota";
+import { renderKnowledgeJob } from "../../../../lib/knowledge/render";
 import { requireUser } from "../_shared";
 import { errors } from "../../../../lib/errors";
 
@@ -24,6 +25,9 @@ export async function POST(request: NextRequest) {
 
     // 【服务端强制闸口】存在未确认的 needsCheck/low 场景一律拒绝（R-06）。
     assertRenderAllowed(stored.storyboard, stored.confirmedByUser);
+
+    // 【额度】按当月已提交任务数占位，闸口未通过时绝不扣减。
+    await assertQuotaAvailable(userId, 1);
 
     const { job, created } = await createJob({
       userId,
@@ -43,15 +47,19 @@ export async function POST(request: NextRequest) {
       subtitle: body.subtitle,
     });
 
-    // 生产扩展点：withTransaction 内 consumeQuota(tx, userId, job.id)，失败返还。
-    // 演示态用内存推进模拟 Worker 渲染，保证可下载闭环。
-    const advanced = created ? await advanceJob(userId, job.id) : job;
+    // 配音接口会先按同一 idempotencyKey 建任务（音轨落盘到该任务目录），
+    // 因此这里 created 可能为 false —— 只要还没出片就要触发渲染。
+    if (job.status !== "completed") {
+      setTimeout(() => {
+        void renderKnowledgeJob(userId, job.id);
+      }, 0);
+    }
 
     return ok({
       jobId: job.id,
-      status: advanced?.status ?? job.status,
+      status: job.status,
       created,
-      outputPath: advanced?.outputPath ?? null,
+      outputPath: job.outputPath ?? null,
     });
   } catch (error) {
     return fail(error);

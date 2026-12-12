@@ -16,9 +16,6 @@ export function requireUser(req: NextRequest): string {
   }
 }
 
-/** 演示态额度（工作台侧栏与提交校验共用口径）。 */
-export const DEMO_QUOTA = 48;
-
 export function assertTopicInput(topic: string): void {
   if (!topic || topic.trim().length === 0) {
     throw errors.validation("主题不能为空", { topic: "请输入科普主题" });

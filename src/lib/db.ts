@@ -64,11 +64,28 @@ export const db = new Proxy({} as PrismaClient, {
   },
 });
 
+/**
+ * 交互式事务的默认超时。
+ *
+ * Prisma 默认只给 5s，而本项目 DATABASE_URL 常指向跨境 Supabase（本机 → 悉尼），
+ * 单次往返 1~3s，队列回收这类"一个事务里跑多条 SQL"的用法会偶发
+ * `Transaction already closed: ... timeout was 5000 ms`（实测一次跑了 17.5s）。
+ * 放宽到 20s，可用 PV_DB_TX_TIMEOUT_MS 覆盖；maxWait 为等待池中连接的上限。
+ */
+export function txOptions(): { timeout: number; maxWait: number } {
+  const timeout = Number(process.env.PV_DB_TX_TIMEOUT_MS);
+  const maxWait = Number(process.env.PV_DB_TX_MAX_WAIT_MS);
+  return {
+    timeout: Number.isFinite(timeout) && timeout > 0 ? Math.floor(timeout) : 20_000,
+    maxWait: Number.isFinite(maxWait) && maxWait > 0 ? Math.floor(maxWait) : 10_000,
+  };
+}
+
 /** 事务边界封装（方案 8.3）：建任务 + 扣额度 + 写用量在同一事务内完成。 */
 export function withTransaction<T>(
   fn: (tx: Prisma.TransactionClient) => Promise<T>
 ): Promise<T> {
-  return db.$transaction(fn);
+  return db.$transaction(fn, txOptions());
 }
 
 // ---------------------------------------------------------------------------

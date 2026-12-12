@@ -1,32 +1,21 @@
 /**
  * TTS 采购抽象层（PRD §0.6 / FR-KV-07 / R-07）。
  *
- * 决策：采购第三方 TTS（不自建），具体供应商待联调前定案。
- * 因此这里定义统一 TtsProvider 接口 + 确定性 MockProvider（无 key 默认），
- * 供应商一旦确定只需实现接口并注册，不改分镜契约、不改 API、不改前端。
+ * 决策：采购第三方 TTS（不自建）。这里定义统一 TtsProvider 接口 + 确定性
+ * MockProvider（无 key 默认），以及真实供应商（腾讯云）的工厂入口。
+ * 供应商切换只改 getTtsProvider 的 case 与环境变量，不改分镜契约、不改 API、不改前端。
  *
  * 记录 provider / billed_chars 支撑成本归因与供应商切换（写 voice_tracks）。
- * 音色白名单为授权音色，UI 不展示单价（服务端定价，避免客户端篡改）。
+ * 音色白名单见 voice-catalog.ts，UI 不展示单价（服务端定价，避免客户端篡改）。
  */
 import process from "node:process";
+import { VOICE_OPTIONS, findVoice, isVoiceId } from "./voice-catalog";
+import { buildSrt } from "./srt";
+import { TencentTtsProvider, readTencentTtsConfig } from "./tencent-tts";
 
-export interface VoiceOption {
-  id: string;
-  name: string;
-  desc: string;
-  tone: string;
-}
-
-/** 授权音色白名单（3 个，对应 Step 3 音色卡）。 */
-export const VOICE_OPTIONS: VoiceOption[] = [
-  { id: "female-warm", name: "知性女声", desc: "普通话 · 授权音色", tone: "var(--gold)" },
-  { id: "male-calm", name: "沉稳男声", desc: "普通话 · 授权音色", tone: "var(--brand)" },
-  { id: "female-bright", name: "亲和女声", desc: "普通话 · 授权音色", tone: "var(--info)" },
-];
-
-export function isVoiceId(id: string): boolean {
-  return VOICE_OPTIONS.some((v) => v.id === id);
-}
+export type { VoiceOption } from "./voice-catalog";
+export { VOICE_OPTIONS, isVoiceId };
+export { buildSrt, formatSrtTime, formatSrtTimestamp } from "./srt";
 
 export interface SynthesizeParams {
   text: string;
@@ -34,8 +23,17 @@ export interface SynthesizeParams {
   speed: number;
   /** 场景文本数组，用于生成字幕时间轴（FR-KV-08）。 */
   sceneTexts: string[];
+  /** 分镜每场景时长（秒），用于计算音画对齐误差（FR-KV-07 验收）。 */
+  sceneDurations?: number[];
   userId: string;
   jobId: string;
+}
+
+/** 场景级音轨：渲染层按 Sequence 直接挂载，避免切音频。 */
+export interface SceneAudio {
+  index: number;
+  audioPath: string;
+  durationSec: number;
 }
 
 export interface VoiceTrackResult {
@@ -50,6 +48,14 @@ export interface VoiceTrackResult {
   /** 每场景时长与音轨对齐结果（FR-KV-07 验收：误差 ≤0.5s）。 */
   alignmentErrorSec: number;
   mock: boolean;
+  /** 真实时间戳生成的字幕内容；缺省时由 API 层按场景均分兜底。 */
+  srt?: string;
+  /** 逐场景音频（真实供应商返回）。 */
+  sceneAudio?: SceneAudio[];
+  /** 配音时间轴元数据文件（供渲染层对齐）。 */
+  timingPath?: string;
+  /** 需要显式告知用户的降级信息（如供应商未返回时间戳）。 */
+  warnings?: string[];
 }
 
 export interface TtsProvider {
@@ -65,7 +71,7 @@ export class MockTtsProvider implements TtsProvider {
   readonly id = "mock-tts";
 
   async synthesize(params: SynthesizeParams): Promise<VoiceTrackResult> {
-    const voice = VOICE_OPTIONS.find((v) => v.id === params.voiceId) ?? VOICE_OPTIONS[0];
+    const voice = findVoice(params.voiceId);
     const billedChars = Array.from(params.text).length;
     return {
       provider: this.id,
@@ -82,45 +88,32 @@ export class MockTtsProvider implements TtsProvider {
   }
 }
 
+/** 当前配置下是否已具备真实配音能力（供 UI/健康检查展示）。 */
+export function isTtsConfigured(
+  env: Record<string, string | undefined> = process.env
+): boolean {
+  return (
+    (env.TTS_PROVIDER ?? "mock").trim().toLowerCase() === "tencent" &&
+    Boolean(env.TENCENT_TTS_SECRET_ID?.trim() && env.TENCENT_TTS_SECRET_KEY?.trim())
+  );
+}
+
 /**
  * 供应商工厂：读取 TTS_PROVIDER 环境变量。
- * 未配置 / 配置为 mock → MockTtsProvider；
- * 未来接入真实供应商时，在此 switch 中新增 case，实现 TtsProvider 接口即可。
+ *   mock    → MockTtsProvider（默认，无外部依赖）
+ *   tencent → 腾讯云语音合成（需 TENCENT_TTS_SECRET_ID/KEY）
+ * 配置缺失时抛 TtsProviderError（CONFIG_MISSING），由 API 层转明确 503，
+ * 不静默降级成 mock —— 否则用户会以为已经出了真配音（PRD §11）。
  */
 export function getTtsProvider(
   env: Record<string, string | undefined> = process.env
 ): TtsProvider {
   const id = (env.TTS_PROVIDER ?? "mock").trim().toLowerCase();
   switch (id) {
+    case "tencent":
+      return new TencentTtsProvider(readTencentTtsConfig(env));
     case "mock":
     default:
       return new MockTtsProvider();
   }
-}
-
-/** 生成 SRT 字幕内容（按场景文本均分时长，FR-KV-08）。 */
-export function buildSrt(
-  sceneTexts: string[],
-  perSceneSec: number[],
-  speed: number
-): string {
-  let cursor = 0;
-  return sceneTexts
-    .map((text, i) => {
-      const dur = (perSceneSec[i] ?? 5) / speed;
-      const start = cursor;
-      const end = cursor + dur;
-      cursor = end;
-      return `${i + 1}\n${formatSrtTime(start)} --> ${formatSrtTime(end)}\n${text}\n`;
-    })
-    .join("\n");
-}
-
-function formatSrtTime(sec: number): string {
-  const ms = Math.max(0, Math.round(sec * 1000));
-  const h = String(Math.floor(ms / 3_600_000)).padStart(2, "0");
-  const m = String(Math.floor((ms % 3_600_000) / 60_000)).padStart(2, "0");
-  const s = String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0");
-  const mm = String(ms % 1000).padStart(3, "0");
-  return `${h}:${m}:${s},${mm}`;
 }

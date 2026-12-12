@@ -1,10 +1,12 @@
 /**
- * GET /api/knowledge/jobs/[id] —— 任务进度轮询（沿用现有队列轮询机制）。
- * 每次读取推进一帧状态，驱动前端进度条；完成后返回可下载 outputPath。
+ * GET /api/knowledge/jobs/[id] —— 任务进度查询（纯读，不再推进状态）。
+ *
+ * 状态由真实渲染器（lib/knowledge/render.ts）写入：pending → processing →
+ * completed / failed。前端按 status 轮询即可拿到真实进度与可下载产物。
  */
 import type { NextRequest } from "next/server";
 import { ok, fail } from "../../../../../lib/api-response";
-import { getJob, advanceJob } from "../../../../../lib/knowledge/store";
+import { getJob } from "../../../../../lib/knowledge/store";
 import { requireUser } from "../../_shared";
 import { errors } from "../../../../../lib/errors";
 
@@ -16,16 +18,23 @@ export async function GET(
 ) {
   try {
     const userId = requireUser(request);
-    const existing = await getJob(userId, params.id);
-    if (!existing) throw errors.notFound("任务不存在或无权访问");
-    const job = await advanceJob(userId, params.id);
+    const job = await getJob(userId, params.id);
+    if (!job) throw errors.notFound("任务不存在或无权访问");
+
     return ok({
-      id: job?.id,
-      status: job?.status,
-      outputPath: job?.outputPath,
-      errorMessage: job?.errorMessage,
-      createdAt: job?.createdAt,
-      completedAt: job?.completedAt,
+      id: job.id,
+      status: job.status,
+      outputPath: job.outputPath,
+      errorMessage: job.errorMessage,
+      createdAt: job.createdAt,
+      completedAt: job.completedAt,
+      billedChars: job.billedChars,
+      provider: job.provider,
+      // 有产物才给下载地址，避免前端拿到必然 404 的链接。
+      downloadPath:
+        job.status === "completed" && job.outputPath
+          ? `/api/knowledge/jobs/${job.id}/download?kind=video`
+          : null,
     });
   } catch (error) {
     return fail(error);

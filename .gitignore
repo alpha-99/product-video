@@ -5,6 +5,8 @@ node_modules/
 output/vendor-*.png
 output/vendor-*.mp4
 .smoke*
+.tmp-*/
+.tmp-*
 dist/
 out/
 .env

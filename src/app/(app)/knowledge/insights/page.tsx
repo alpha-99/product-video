@@ -7,6 +7,11 @@ import { api } from "../../../../lib/client/api";
 import { useAsync } from "../../../../lib/client/hooks";
 import type { InsightsDto } from "../../../../lib/client/knowledge-types";
 
+/** 未采集/无样本的比率显示「—」，不用 0% 或假数字冒充。 */
+function fmtPct(value: number | null | undefined): string {
+  return typeof value === "number" && Number.isFinite(value) ? `${value}%` : "—";
+}
+
 export default function InsightsPage() {
   const insights = useAsync<InsightsDto>(
     () => api.get<InsightsDto>("/api/knowledge/insights"),
@@ -30,10 +35,10 @@ export default function InsightsPage() {
       ) : (
         <>
           <div className="stat-row">
-            <div className="stat"><div className="k">分镜一次通过率</div><div className="v tabular">{insights.data?.schemaPassRate ?? 92}<small>%</small></div></div>
-            <div className="stat"><div className="k">Schema 校验失败率</div><div className="v tabular">{insights.data?.validationFailRate ?? 8}<small>%</small></div></div>
-            <div className="stat"><div className="k">渲染成功率</div><div className="v tabular">{insights.data?.renderSuccessRate ?? 96}<small>%</small></div></div>
-            <div className="stat accent"><div className="k">本月产出</div><div className="v tabular">{insights.data?.monthOutput ?? 23} <small>条</small></div></div>
+            <div className="stat"><div className="k">分镜一次通过率</div><div className="v tabular">{fmtPct(insights.data?.schemaPassRate)}</div></div>
+            <div className="stat"><div className="k">Schema 校验失败率</div><div className="v tabular">{fmtPct(insights.data?.validationFailRate)}</div></div>
+            <div className="stat"><div className="k">渲染成功率</div><div className="v tabular">{fmtPct(insights.data?.renderSuccessRate)}</div></div>
+            <div className="stat accent"><div className="k">本月产出</div><div className="v tabular">{insights.data?.monthOutput ?? 0} <small>条</small></div></div>
           </div>
 
           <div className="create-grid" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)" }}>
@@ -59,6 +64,9 @@ export default function InsightsPage() {
                   <span className="tabular">{row.value.toFixed(2)}</span>
                 </div>
               ))}
+              {!(insights.data?.costBreakdown ?? []).length && (
+                <p className="muted">暂无计费数据：配置 TTS_PRICE_PER_1K_CHARS 且已有配音任务后显示。</p>
+              )}
               <p className="muted" style={{ marginTop: 12 }}>
                 单位：元/条 · 成本归因字段 provider / billed_chars 已落库。
               </p>

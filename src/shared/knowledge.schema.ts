@@ -186,11 +186,17 @@ export type BatchRequest = z.infer<typeof BatchRequestSchema>;
 
 /** 看板指标（FR-KV-12）。 */
 export interface InsightsDto {
-  schemaPassRate: number;
-  validationFailRate: number;
-  renderSuccessRate: number;
+  /**
+   * 分镜一次通过率 / Schema 校验失败率：需要"首次生成即过门禁"的逐次埋点，
+   * 当前没有采集，返回 null 由前端显示「—」，不编造百分比。
+   */
+  schemaPassRate: number | null;
+  validationFailRate: number | null;
+  /** 渲染成功率 = completed / (completed + failed)；无终态任务时为 null。 */
+  renderSuccessRate: number | null;
   monthOutput: number;
   categoryTop: Array<{ label: string; count: number; percent: number }>;
+  /** 单条成本归因；未配置单价或无用量的维度不出现，避免伪造占比。 */
   costBreakdown: Array<{ label: string; value: number; tone: string }>;
 }
 

@@ -76,4 +76,58 @@ describe("001_init.sql 在真实 PostgreSQL 引擎上执行", () => {
       await db.close();
     }
   });
+
+  /**
+   * 007：批处理执行器需要 queued（批次已入队）与 reviewing（待人工核验）。
+   * 放宽不等于放开 —— 非法状态必须仍被 CHECK 拒绝。
+   */
+  it("007 放宽批次/任务状态约束：queued 与 reviewing 可写入，非法值仍被拒", async () => {
+    const sql001 = await readFile(path.resolve(__dirname, "../db/migrations/001_init.sql"), "utf8");
+    const sql006 = await readFile(path.resolve(__dirname, "../db/migrations/006_knowledge.sql"), "utf8");
+    const sql007 = await readFile(path.resolve(__dirname, "../db/migrations/007_kbatch_status.sql"), "utf8");
+
+    const db = new PGlite();
+    try {
+      await db.exec(sql001);
+      await db.exec(sql006);
+      await db.exec(sql007);
+      await db.exec(sql007); // 幂等：可重复执行
+
+      await db.exec(
+        `INSERT INTO users (id, email) VALUES ('11111111-1111-1111-1111-111111111111', 'kv@example.com')`
+      );
+      await db.exec(
+        `INSERT INTO knowledge_batches (user_id, topics, total, status)
+         VALUES ('11111111-1111-1111-1111-111111111111', '[]'::jsonb, 1, 'queued')`
+      );
+      await db.exec(
+        `INSERT INTO knowledge_jobs (user_id, input_json, idempotency_key, status)
+         VALUES ('11111111-1111-1111-1111-111111111111', '{}'::jsonb, 'kv1', 'reviewing')`
+      );
+
+      await assert.rejects(
+        () =>
+          db.exec(
+            `INSERT INTO knowledge_jobs (user_id, input_json, idempotency_key, status)
+             VALUES ('11111111-1111-1111-1111-111111111111', '{}'::jsonb, 'kv2', 'bogus')`
+          ),
+        /ck_kjobs_status/
+      );
+      await assert.rejects(
+        () =>
+          db.exec(
+            `INSERT INTO knowledge_batches (user_id, topics, total, status)
+             VALUES ('11111111-1111-1111-1111-111111111111', '[]'::jsonb, 1, 'bogus')`
+          ),
+        /ck_kbatch_status/
+      );
+
+      const queued = await db.query<{ count: number }>(
+        `SELECT count(*)::int AS count FROM knowledge_batches WHERE status = 'queued'`
+      );
+      assert.equal(queued.rows[0].count, 1);
+    } finally {
+      await db.close();
+    }
+  });
 });

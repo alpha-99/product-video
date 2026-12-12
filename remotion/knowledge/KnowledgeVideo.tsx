@@ -1,19 +1,31 @@
 import React from "react";
 import {
   AbsoluteFill,
+  Audio,
   interpolate,
   Sequence,
   useCurrentFrame,
 } from "remotion";
 import type { Scene, SceneType } from "../../src/shared/knowledge.schema";
+import {
+  resolveSceneDurations,
+  toFramePlan,
+  type SceneAudioClip,
+} from "./timing";
 
 /**
  * 科普五场景 Composition（PRD 五场景 / 方案 §6A）。
  *
- * 单个组件消费分镜 JSON 的 scenes[]，用 Sequence 按 durationSec 顺序排布，
- * 场景类型决定版式，animation 决定入场动效（白名单，来自分镜契约）。
- * 字幕轨道可开关，渲染时字幕与场景文本一致（FR-KV-08）。
+ * 单个组件消费分镜 JSON 的 scenes[]，用 Sequence 顺序排布，场景类型决定版式，
+ * animation 决定入场动效（白名单，来自分镜契约）。字幕轨道可开关。
+ *
+ * 音画对齐（FR-KV-07）：传入 sceneAudio 时场景时长改由**真实语音时长**决定，
+ * 分镜 durationSec 只作无配音时的兜底；音频以 data URL 注入，不依赖 public 目录。
  */
+
+export type { SceneAudioClip };
+
+/** 科普视频 props（时长与帧位换算见 ./timing.ts）。 */
 export interface KnowledgeVideoProps {
   title: string;
   scenes: Scene[];
@@ -21,6 +33,8 @@ export interface KnowledgeVideoProps {
   durationSec: number;
   style: "tech" | "minimal";
   subtitle: boolean;
+  /** 逐场景语音；缺省表示无配音，按分镜规划时长排版。 */
+  sceneAudio?: SceneAudioClip[];
 }
 
 const PALETTE = {
@@ -145,16 +159,25 @@ export const KnowledgeVideo: React.FC<KnowledgeVideoProps> = ({
   fps,
   style,
   subtitle,
+  sceneAudio,
 }) => {
   const palette = PALETTE[style] ?? PALETTE.tech;
-  let cursor = 0;
+  const durations = resolveSceneDurations(scenes, sceneAudio);
+  // 帧位按累计秒数取整，避免逐段 round 的误差累积成音画漂移。
+  const plan = toFramePlan(durations, fps);
   return (
     <AbsoluteFill style={{ backgroundColor: palette.bg2 }}>
       {scenes.map((scene, i) => {
-        const from = cursor;
-        cursor += scene.durationSec * fps;
+        const clip = sceneAudio?.[i];
         return (
-          <Sequence key={scene.id} from={from} durationInFrames={scene.durationSec * fps} layout="none">
+          <Sequence
+            key={scene.id}
+            from={plan[i].from}
+            durationInFrames={plan[i].durationInFrames}
+            layout="none"
+          >
+            {/* 语音与场景同生命周期：Sequence 结束即静音，天然对齐。 */}
+            {clip?.src ? <Audio src={clip.src} /> : null}
             <SingleScene
               scene={scene}
               palette={palette}

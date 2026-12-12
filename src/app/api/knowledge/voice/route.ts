@@ -7,8 +7,10 @@
 import type { NextRequest } from "next/server";
 import { ok, fail } from "../../../../lib/api-response";
 import { RenderRequestSchema } from "../../../../shared/knowledge.schema";
-import { getStoryboard, createJob, attachVoice } from "../../../../lib/knowledge/store";
-import { getTtsProvider, buildSrt, isVoiceId } from "../../../../lib/knowledge/tts";
+import { getStoryboard, createJob } from "../../../../lib/knowledge/store";
+import { isVoiceId } from "../../../../lib/knowledge/tts";
+import { synthesizeForJob } from "../../../../lib/knowledge/voice";
+import { TtsProviderError } from "../../../../lib/knowledge/tencent-tts";
 import { requireUser } from "../_shared";
 import { errors } from "../../../../lib/errors";
 
@@ -34,41 +36,42 @@ export async function POST(request: NextRequest) {
       speed: body.speed,
       subtitle: body.subtitle,
     });
-    const jobId = job.id;
 
-    const provider = getTtsProvider();
-    const result = await provider.synthesize({
-      text: stored.storyboard.scenes.map((s) => s.text).join(""),
-      voiceId: body.voice,
-      speed: body.speed,
-      sceneTexts: stored.storyboard.scenes.map((s) => s.text),
+    // 合成 + 计费 + SRT 落盘统一走 synthesizeForJob，与批处理执行器同一条路径。
+    const result = await synthesizeForJob({
       userId,
-      jobId,
+      jobId: job.id,
+      storyboard: stored.storyboard,
+      voice: body.voice,
+      speed: body.speed,
+      subtitle: body.subtitle,
     });
-
-    await attachVoice(userId, jobId, result);
-
-    const perScene = stored.storyboard.scenes.map((s) => s.durationSec);
-    const srt = body.subtitle
-      ? buildSrt(
-          stored.storyboard.scenes.map((s) => s.text),
-          perScene,
-          body.speed
-        )
-      : "";
 
     return ok({
       provider: result.provider,
       voice: result.voice,
+      voiceId: result.voiceId,
       speed: result.speed,
       billedChars: result.billedChars,
       alignmentErrorSec: result.alignmentErrorSec,
       audioPath: result.audioPath,
       subtitlePath: result.subtitlePath,
-      srt,
+      srt: result.srt,
       mock: result.mock,
+      sceneAudio: result.sceneAudio ?? [],
+      timingPath: result.timingPath ?? null,
+      warnings: result.warnings ?? [],
     });
   } catch (error) {
+    // 供应商故障必须显式提示（PRD §11），不静默降级为无声或 mock。
+    if (error instanceof TtsProviderError) {
+      return fail(
+        errors.aiUnavailable(
+          error.message,
+          error.code === "RATE_LIMITED" || error.code === "UPSTREAM" ? 3000 : undefined
+        )
+      );
+    }
     return fail(error);
   }
 }

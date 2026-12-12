@@ -42,7 +42,6 @@ export default function StepVoice({
   const idemRef = useRef(newIdempotencyKey());
 
   const totalDuration = storyboard.scenes.reduce((sum, s) => sum + s.durationSec, 0);
-  void voice; // 音轨结果由父级保留，本页面只展示状态；真实下载走鉴权接口。
 
   async function startRender() {
     setError(null);
@@ -69,17 +68,24 @@ export default function StepVoice({
     }
   }
 
-  // 轮询任务状态推进进度条（沿用现有队列轮询机制）。
+  // 轮询真实任务状态（服务端渲染器写入，不再由前端推进）。
+  // 进度只按阶段给粗粒度值：没有逐帧进度就绝不伪造百分比。
   usePolling(() => {
     if (!jobId) return;
     api.get<JobResponse>(`/api/knowledge/jobs/${jobId}`)
       .then((j) => {
-        if (j.status === "processing") setProgress((p) => Math.min(p + 20, 90));
+        if (j.status === "pending") setProgress(20);
+        if (j.status === "processing") { setProgress(60); setStatus("rendering"); }
         if (j.status === "completed") { setProgress(100); setStatus("completed"); }
         if (j.status === "failed") { setError(j.errorMessage ?? "渲染失败"); setStatus("failed"); }
       })
       .catch(() => undefined);
-  }, status === "rendering" && Boolean(jobId), 700);
+  }, Boolean(jobId) && (status === "rendering" || status === "voicing"), 1200);
+
+  const download = (kind: "video" | "audio" | "subtitle") => {
+    if (!jobId) return;
+    window.location.href = `/api/knowledge/jobs/${jobId}/download?kind=${kind}`;
+  };
 
   return (
     <div className="create-grid">
@@ -118,13 +124,25 @@ export default function StepVoice({
           />
         </div>
 
-        <div className="align-note" role="status">
-          ✓ 音画对齐校验通过 · {storyboard.scenes.length} 场景误差均 ≤ 0.3s · 字幕与分镜文本一致
+        <div className={`align-note ${voice && voice.alignmentErrorSec > 0.5 ? "warn" : ""}`} role="status">
+          {voice ? (
+            voice.alignmentErrorSec > 0.5 ? (
+              <>⚠ 音画时长偏差 {voice.alignmentErrorSec.toFixed(2)}s 超过 0.5s，建议回上一步调整分镜时长</>
+            ) : (
+              <>✓ 音画对齐校验通过 · {storyboard.scenes.length} 场景最大误差 {voice.alignmentErrorSec.toFixed(2)}s（阈值 ≤0.5s）</>
+            )
+          ) : (
+            <>提交后服务端校验音画对齐 · 阈值 ≤0.5s/场景 · 字幕按真实时间戳生成</>
+          )}
         </div>
+
+        {voice?.warnings?.map((w) => (
+          <div key={w} className="align-note warn" role="status" style={{ marginTop: 8 }}>⚠ {w}</div>
+        ))}
 
         {voice && (
           <div className="muted" style={{ marginTop: 10 }}>
-            TTS 供应商：{voice.provider} · 计费字符 {voice.billedChars} · 计量由服务端记录（客户端不可篡改）
+            TTS 供应商：{voice.mock ? "演示音轨（未配置真实 TTS）" : voice.provider} · 计费字符 {voice.billedChars} · 计量由服务端记录（客户端不可篡改）
           </div>
         )}
 
@@ -147,8 +165,21 @@ export default function StepVoice({
           <Button onClick={startRender} disabled={busy || status === "completed"}>
             {status === "idle" ? "开始渲染" : busy ? "处理中…" : status === "completed" ? "已完成" : "重新渲染"}
           </Button>
-          <Button variant="ghost" disabled={status !== "completed"}>下载 MP4</Button>
+          <Button
+            variant="ghost"
+            disabled={status !== "completed" || !jobId}
+            onClick={() => download("video")}
+          >
+            下载 MP4
+          </Button>
         </div>
+
+        {voice && jobId && (
+          <div className="muted" style={{ marginTop: 10, display: "flex", gap: 14, flexWrap: "wrap" }}>
+            <a href={`/api/knowledge/jobs/${jobId}/download?kind=audio`}>试听旁白 mp3</a>
+            <a href={`/api/knowledge/jobs/${jobId}/download?kind=subtitle`}>下载字幕 srt</a>
+          </div>
+        )}
       </div>
 
       <div className="preview-wrap">

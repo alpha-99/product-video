@@ -50,7 +50,9 @@ function deterministicMock(req: GenerateRequest): { script: Script; storyboard: 
     `${cleanTopic}？一个值得说清楚的科学问题`,
     `你有没有想过：${cleanTopic}？`,
     `要理解${cleanTopic}，需要先看清背后的原理。阳光、粒子与波的相互作用，决定了我们观察到的现象。`,
-    `所以，${cleanTopic}的本质，是自然规律在日常中的一次显现。`,
+    // 用「，本质上是」而非「的本质」：主题常以「…的」结尾（为什么天空是蓝色的），
+    // 直接拼「的本质」会产出「…的的本质」这种病句。
+    `所以，${cleanTopic}，本质上是自然规律在日常中的一次显现。`,
     "关注我，每天多一点科学好奇心。",
   ];
 
